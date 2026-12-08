@@ -78,6 +78,27 @@ body{margin:0;font-family:Inter,"Noto Sans Thai",Arial,sans-serif;background:var
 }
 .login-hint b{color:var(--text)}
 
+/* ช่วงทดสอบ: โพสต์อิทบัญชีผู้ใช้ — ระบบเสร็จแล้วลบ (CSS นี้, <aside id="testNote"> และ initTestNote) */
+.test-note{
+  position:absolute;z-index:1;right:4vw;top:50%;width:300px;
+  transform:translateY(-42%) rotate(2deg);
+  background:linear-gradient(170deg,#FFF6A8,#FFE978);color:#3A3200;
+  padding:26px 20px 18px;border-radius:3px;box-shadow:0 18px 34px rgba(0,0,0,.5);
+}
+.test-note::before{
+  content:'';position:absolute;top:-11px;left:50%;width:110px;height:24px;
+  transform:translateX(-50%) rotate(-3deg);background:rgba(255,255,255,.55);
+}
+.test-note h3{margin:0 0 10px;font-size:15px}
+.test-note table{width:100%;border-collapse:collapse;font-size:13px}
+.test-note td{padding:5px 0;border-bottom:1px dashed rgba(58,50,0,.25)}
+.test-note td+td{text-align:right;font-weight:800;font-family:Consolas,monospace}
+.test-note p{margin:10px 0 0;font-size:11px;line-height:1.5}
+@media(max-width:900px){
+  .login-screen{flex-direction:column}
+  .test-note{position:relative;right:auto;top:auto;transform:rotate(1deg);margin:0 auto 30px}
+}
+
 /* ---------- Dashboard screen ---------- */
 .dash-header{
   background:linear-gradient(90deg,var(--blue),var(--blue2));color:#fff;padding:16px 26px;
@@ -352,9 +373,10 @@ body{margin:0;font-family:Inter,"Noto Sans Thai",Arial,sans-serif;background:var
       </div>
       <div id="loginError" class="login-error hidden">Username หรือ Password ไม่ถูกต้อง กรุณาลองใหม่</div>
       <button class="login-btn" onclick="attemptLogin()">เข้าสู่ระบบ / Login</button>
-      <div class="login-hint">Prototype demo — ยังไม่ใช่ระบบ Authentication จริง<br>ฝ่ายขาย: <b>Sale01</b> / <b>S123</b> &nbsp;·&nbsp; Mgr01: <b>Mgr01</b> / <b>M123</b> &nbsp;·&nbsp; Approval: <b>Apv01</b> / <b>A123</b> &nbsp;·&nbsp; Admin Operation: <b>AdminOps</b> / <b>AO123</b> &nbsp;·&nbsp; Service: <b>Service</b> / <b>SV123</b> &nbsp;·&nbsp; Warehouse: <b>Warehouse</b> / <b>W123</b> &nbsp;·&nbsp; Transport: <b>Transport</b> / <b>T123</b> &nbsp;·&nbsp; Billing: <b>Billing</b> / <b>B123</b></div>
+      <div class="login-hint">Prototype demo — ยังไม่ใช่ระบบ Authentication จริง</div>
     </div>
   </div>
+  <aside id="testNote" class="test-note"></aside>
 </div>
 
 <div id="dashboardScreen" class="hidden">
@@ -1978,6 +2000,15 @@ TMTStore.subscribe(function(ev){
  if(TMTStore.backend()!=='firestore') return;
  const hint = document.querySelector('.login-hint');
  if(hint) hint.innerHTML = 'Firestore Pilot — เข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลระบบสร้างให้<br>พิมพ์ Username (เช่น Sale01) หรืออีเมลเต็ม';
+})();
+// ช่วงทดสอบ: โพสต์อิทบัญชีผู้ใช้ — โหมด Firestore แสดงเฉพาะ Username ห้ามใส่รหัสจริงลงหน้าเว็บ
+(function initTestNote(){
+ const note = document.getElementById('testNote');
+ if(!note) return;
+ const cloud = TMTStore.backend()==='firestore';
+ const ROLE_LABELS = {sales:'ฝ่ายขาย',mgr01:'อนุมัติส่วนลด',approval:'อนุมัติ S/O',adminops:'Admin Operation',service:'Service',warehouse:'Warehouse',transport:'Transport',billing:'Billing'};
+ const rows = CREDENTIALS_LIST.map(c=>`<tr><td>${ROLE_LABELS[c.role]||c.role}</td><td>${c.username}${cloud?'':' / '+c.password}</td></tr>`).join('');
+ note.innerHTML = `<h3>📌 บัญชีทดสอบ</h3><table>${rows}</table><p>${cloud?'โหมด Firestore — ขอรหัสผ่านจากผู้ดูแลระบบ':'Username / Password (โหมดเดโม)'}</p>`;
 })();
 // โหมด Firestore: รอจนตรวจสถานะ login + โหลดข้อมูลเสร็จก่อนจึงแสดง Dashboard (โหมด Demo พร้อมทันที)
 TMTStore.whenReady(function initSession(){

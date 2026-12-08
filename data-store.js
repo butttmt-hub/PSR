@@ -22,7 +22,7 @@
 (function(global){
   'use strict';
 
-  var COLLECTIONS = ['quotations', 'salesOrders', 'discountApprovals', 'deliveryOrders', 'pickingSlips'];
+  var COLLECTIONS = ['quotations', 'salesOrders', 'discountApprovals', 'deliveryOrders', 'pickingSlips', 'shipments'];
 
   var KEYS = {
     quotations: 'tmt_saved_quotations',
@@ -30,6 +30,7 @@
     discountApprovals: 'tmt_discount_approvals',
     deliveryOrders: 'tmt_delivery_orders',
     pickingSlips: 'tmt_picking_slips',
+    shipments: 'tmt_cloud_shipments',   // ใช้เฉพาะโหมด Firestore (โหมด Demo TMS เก็บของตัวเอง)
     widgets: 'tmt_dashboard_widgets',
     theme: 'tmt_theme',
     sessionUser: 'tmt_sales_portal_user',
@@ -41,7 +42,8 @@
     salesOrders: 'soNo',
     discountApprovals: 'quotationNo',
     deliveryOrders: 'doNo',
-    pickingSlips: 'psNo'
+    pickingSlips: 'psNo',
+    shipments: 'shipNo'
   };
 
   function isThenable(x){ return x && typeof x.then === 'function'; }
@@ -301,6 +303,7 @@
     discountApprovals: makeCollection('discountApprovals'),
     deliveryOrders: makeCollection('deliveryOrders'),
     pickingSlips: makeCollection('pickingSlips'),
+    shipments: makeCollection('shipments'),
     numbering: numbering,
     prefs: prefs,
     session: session,

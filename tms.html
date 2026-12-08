@@ -158,8 +158,13 @@ iframe{border:0;width:100%;height:100%;background:#fff}
 
 <div id="overlay" class="ov hidden" onclick="if(event.target===this) closeModal()"><div class="md" id="modal"></div></div>
 
+<script src="firebase-config.js"></script>
+<script src="data-store.js"></script>
+<script>window.TMT_HOME='tms.html';</script>
+<script type="module" src="firebase-adapter.js"></script>
 <script src="tms-interface.js"></script>
 <script src="wms-interface.js"></script>
+<script src="tms-cloud.js"></script>
 <script>
 /* ===== TMS — ที่เก็บข้อมูลของตัวเอง (แยกจาก V2) =====
    tms_orders    : Picking Slip ที่รับเข้ามา (เก็บ payload ทั้งใบ เพื่อเปิดดูฟอร์มเหมือนที่ Service เห็น)
@@ -170,32 +175,42 @@ const K={orders:'tms_orders',ships:'tms_shipments',events:'tms_events',done:'tms
 const USERS=[{u:'Dispatch',p:'D123'}];
 const TRUCKS=['70-1234 กทม.','71-5566 กทม.','72-8890 สมุทรปราการ','81-4521 ชลบุรี','83-7712 ระยอง','70-9034 กทม.'];
 const DRIVERS=['สมชาย ใจดี','วิชัย มั่นคง','ประยุทธ์ รักงาน','สุรพล เร็วไว','อนันต์ ขยันยิ่ง'];
-const get=(k,d)=>{ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } };
-const set=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ alert('พื้นที่จัดเก็บข้อมูลเต็ม'); return false; } };
+const lsGet=(k,d)=>{ try{ const v=localStorage.getItem(k); return v?JSON.parse(v):d; }catch(e){ return d; } };
+const lsSet=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ alert('พื้นที่จัดเก็บข้อมูลเต็ม'); return false; } };
+// โหมด Firestore: ใบและ Shipment มาจากฐานกลาง (tms-cloud.js) — สถานะใบคำนวณจาก Shipment จึงไม่ต้องเขียนกลับ
+const CLOUD=TMTCloud.on;
+const get=(k,d)=>CLOUD&&k===K.orders?TMTCloud.orders():CLOUD&&k===K.ships?TMTCloud.ships():lsGet(k,d);
+const set=(k,v)=>CLOUD&&k===K.orders?true:CLOUD&&k===K.ships?TMTCloud.saveShips(v):lsSet(k,v);
 const esc=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 const fmtDate=d=>{ if(!d) return '-'; const x=new Date(d.length<=10?d+'T00:00:00':d); if(isNaN(x)) return '-'; return `${String(x.getDate()).padStart(2,'0')}/${String(x.getMonth()+1).padStart(2,'0')}/${x.getFullYear()}`; };
 const fmtDT=d=>{ const x=new Date(d); return isNaN(x)?'-':x.toLocaleString('th-TH'); };
 const num=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:0});
 
 let tab='inbox', filter='open', selected=new Set(), sessionUser=null, flash='';
-try{ sessionUser=sessionStorage.getItem(K.user); }catch(e){}
+try{ if(!CLOUD) sessionUser=sessionStorage.getItem(K.user); }catch(e){}
 
 /* ---------- ส่ง Shipment เข้า WMS (interface TMS → WMS) ---------- */
 function wmsSync(shipNo,by){
+  if(CLOUD) return;   // WMS อ่านจากฐานกลางเอง
   const ship=get(K.ships,[]).find(s=>s.shipNo===shipNo); if(!ship) return;
   WMSIF.send('SHIPMENT_UPSERT',WMSIF.buildShipmentPayload(ship,get(K.orders,[])),by||sessionUser||'');
 }
-function wmsDelete(shipNo){ WMSIF.send('SHIPMENT_DELETE',{shipNo},sessionUser||''); }
+function wmsDelete(shipNo){ if(!CLOUD) WMSIF.send('SHIPMENT_DELETE',{shipNo},sessionUser||''); }
 
 /* ---------- รับข้อมูลจาก V2 (interface) ---------- */
-function summarize(ps){
-  const kg=(ps.lines||[]).reduce((s,l)=>s+l.qty*l.weight,0), pcs=(ps.lines||[]).reduce((s,l)=>s+l.qty,0);
-  return {customer:ps.customer||'',shipTo:ps.shipToName?`${ps.shipToCode?ps.shipToCode+' ':''}${ps.shipToName}`:'',
-    shipName:ps.shipToName||'',district:ps.shipToDistrict||'',province:ps.shipToProvince||'',
-    deliveryDate:ps.deliveryDate||'',doNos:(ps.doNos||[]).slice(),lines:(ps.lines||[]).length,pcs,kg};
-}
+const summarize=ps=>TMSIF.summarize(ps);
 function addEvent(text){ const ev=get(K.events,[]); ev.unshift({at:new Date().toISOString(),text,read:false}); set(K.events,ev.slice(0,50)); }
+// โหมด Firestore: แจ้งเตือนใบที่ถูกลบจาก V2 ทั้งที่จัดรถไปแล้ว (แจ้งครั้งเดียวต่อใบ)
+function noteLost(){
+  const seen=new Set(lsGet('tms_cloud_noted',[]));
+  TMTCloud.lost().forEach(x=>{
+    const k=x.shipNo+'|'+x.psNo; if(seen.has(k)) return;
+    seen.add(k); addEvent(`Picking Slip ${x.psNo} ถูกลบจากระบบ V2 (เคยอยู่ใน Shipment ${x.shipNo}) → เอาออกจาก TMS แล้ว`);
+  });
+  lsSet('tms_cloud_noted',[...seen].slice(-300));
+}
 function processInterface(){
+  if(CLOUD){ noteLost(); return false; }
   const done=new Set(get(K.done,[]));
   const msgs=TMSIF.list().filter(m=>!done.has(m.id));
   if(!msgs.length) return false;
@@ -230,12 +245,17 @@ function processInterface(){
 /* ---------- login ---------- */
 function login(){
   const u=document.getElementById('lgUser').value.trim(), p=document.getElementById('lgPass').value;
+  if(CLOUD){
+    const err=document.getElementById('lgErr'); err.classList.add('hidden');
+    TMTCloud.signIn(u,p).then(msg=>{ if(msg){ err.textContent=msg; err.classList.remove('hidden'); } else document.getElementById('lgPass').value=''; });
+    return;
+  }
   const ok=USERS.find(x=>x.u===u&&x.p===p);
   if(!ok){ document.getElementById('lgErr').classList.remove('hidden'); return; }
   sessionUser=ok.u; try{ sessionStorage.setItem(K.user,ok.u); }catch(e){}
   showApp();
 }
-function logout(){ document.body.classList.add('is-login'); sessionUser=null; selected=new Set(); syncDrawer(); try{ sessionStorage.removeItem(K.user); }catch(e){} document.getElementById('app').classList.add('hidden'); document.getElementById('loginScreen').classList.remove('hidden'); }
+function logout(){ if(CLOUD){ TMTCloud.signOut(); return; } document.body.classList.add('is-login'); sessionUser=null; selected=new Set(); syncDrawer(); try{ sessionStorage.removeItem(K.user); }catch(e){} document.getElementById('app').classList.add('hidden'); document.getElementById('loginScreen').classList.remove('hidden'); }
 document.getElementById('lgPass').addEventListener('keydown',e=>{ if(e.key==='Enter') login(); });
 document.getElementById('lgUser').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('lgPass').focus(); });
 function showApp(){
@@ -243,7 +263,8 @@ function showApp(){
   document.getElementById('loginScreen').classList.add('hidden');
   document.getElementById('app').classList.remove('hidden');
   document.getElementById('whoName').textContent='👤 '+sessionUser;
-  TMSIF.backfillFromV2(); processInterface(); render();
+  if(!CLOUD) TMSIF.backfillFromV2();
+  processInterface(); render();
 }
 function syncFromV2(){ const n=TMSIF.backfillFromV2(); processInterface(); render(); alert(n?`นำเข้า Picking Slip เดิมจาก V2 เพิ่ม ${n} ใบ`:'ไม่มี Picking Slip ใหม่ให้นำเข้า (ทุกใบใน V2 อยู่ใน TMS แล้ว)'); }
 function setTab(t){ tab=t; selected=new Set(); render(); }
@@ -322,7 +343,7 @@ function renderInbox(orders,ships){
   const th=(k,label,cls)=>`<th class="srt-h ${cls||''}" onclick="setSort('${k}')">${label} ${arrow(k)}</th>`;
   const fl=(k,ph)=>`<th class="flt"><input placeholder="${ph}" value="${esc(colFilter[k])}" oninput="onColFilter('${k}',this.value)"></th>`;
   return `${flashHtml()}${eventsHtml()}
-   <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn secondary small" onclick="syncFromV2()" title="ดึง Picking Slip ที่มีอยู่แล้วใน V2 แต่ยังไม่อยู่ใน TMS">🔄 ดึง Picking Slip เดิมจาก V2</button></div>
+   <div style="display:${CLOUD?'none':'flex'};justify-content:flex-end;margin-bottom:8px"><button class="btn secondary small" onclick="syncFromV2()" title="ดึง Picking Slip ที่มีอยู่แล้วใน V2 แต่ยังไม่อยู่ใน TMS">🔄 ดึง Picking Slip เดิมจาก V2</button></div>
    <div class="cards"><div class="stat active" style="cursor:default"><div class="n">${open.length}</div><div class="l">รอจัดรถ</div></div><div class="stat" onclick="setTab('ship')" title="ไปที่แท็บ Shipments"><div class="n">${ships.length}</div><div class="l">Shipments ที่จัดแล้ว (ดูที่แท็บ Shipments)</div></div></div>
    <div class="panel"><table class="tms">
     <thead>
@@ -466,6 +487,7 @@ function closeModal(){ document.getElementById('overlay').classList.add('hidden'
 /* ---------- สร้าง / แก้ไข Shipment ---------- */
 function nextShipNo(){
   const d=new Date(), p=`${String(d.getFullYear()).slice(2)}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+  if(CLOUD) return TMTCloud.nextShipNo(p);
   const seq=get(K.seq,{}); const n=(seq[p]||0)+1; seq[p]=n; set(K.seq,seq);
   return `SH${p}-${String(n).padStart(3,'0')}`;
 }
@@ -544,9 +566,18 @@ function deleteShip(shipNo){
 }
 
 /* ---------- เริ่มระบบ + ฟังข้อความใหม่จาก V2 ---------- */
-TMSIF.onChange(()=>{ if(!sessionUser) return; processInterface(); render(); });
+TMSIF.onChange(()=>{ if(!sessionUser||CLOUD) return; processInterface(); render(); });
 window.addEventListener('storage',e=>{ if(sessionUser&&(e.key===K.orders||e.key===K.ships||e.key===K.events)) render(); });
-if(sessionUser) showApp(); else document.body.classList.add('is-login');
+if(CLOUD){
+  document.querySelector('.login-hint').innerHTML='Firestore Pilot (ข้อมูลกลาง) — เข้าสู่ระบบด้วยบัญชี <b>Transport</b>';
+  document.body.classList.add('is-login');
+  TMTCloud.boot({
+    roles:['transport'],
+    onEnter:u=>{ sessionUser=u; showApp(); },
+    onChange:()=>{ if(!sessionUser) return; const open=new Set(get(K.orders,[]).filter(o=>o.status==='open').map(o=>o.psNo)); selected=new Set([...selected].filter(n=>open.has(n))); processInterface(); render(); },
+    onLogin:()=>{}
+  });
+} else if(sessionUser) showApp(); else document.body.classList.add('is-login');
 </script>
 </body>
 </html>

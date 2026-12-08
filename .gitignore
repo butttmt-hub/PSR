@@ -10,6 +10,7 @@
 !firestore.rules
 !tms.html
 !tms-interface.js
+!tms-cloud.js
 !tms-bg.webp
 !wms.html
 !wms-interface.js

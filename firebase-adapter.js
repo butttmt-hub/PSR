@@ -33,7 +33,7 @@ if (store && store.backend() === 'firestore') {
   const db = getFirestore(app);
   const auth = getAuth(app);
 
-  const COLLECTIONS = ['quotations', 'salesOrders', 'discountApprovals', 'deliveryOrders', 'pickingSlips'];
+  const COLLECTIONS = ['quotations', 'salesOrders', 'discountApprovals', 'deliveryOrders', 'pickingSlips', 'shipments'];
   const MAX_DOC_BYTES = window.TMT_MAX_DOC_BYTES || 900000;
   const enc = new TextEncoder();
 
@@ -136,7 +136,7 @@ if (store && store.backend() === 'firestore') {
     if (!user && store.isAttached()) {
       store.detachAdapter();
       store.session.clear();
-      location.href = 'sales-portal.html';
+      location.href = window.TMT_HOME || 'sales-portal.html';   // TMS/WMS กลับหน้า login ของตัวเอง
     }
   });
 

@@ -36,6 +36,17 @@
       return write(list) ? msg : null;
     },
     list: read,
+    // สรุปใบสำหรับแสดงในตาราง TMS / WMS
+    summarize: function (ps) {
+      var lines = ps.lines || [];
+      return {
+        customer: ps.customer || '', shipTo: ps.shipToName ? (ps.shipToCode ? ps.shipToCode + ' ' : '') + ps.shipToName : '',
+        shipName: ps.shipToName || '', district: ps.shipToDistrict || '', province: ps.shipToProvince || '',
+        deliveryDate: ps.deliveryDate || '', doNos: (ps.doNos || []).slice(), lines: lines.length,
+        pcs: lines.reduce(function (s, l) { return s + l.qty; }, 0),
+        kg: lines.reduce(function (s, l) { return s + l.qty * l.weight; }, 0)
+      };
+    },
     // นำเข้า Picking Slip ที่มีอยู่แล้วใน V2 แต่ยังไม่เคยส่งเข้า TMS (สร้างก่อนมีการเชื่อมระบบ) — ส่งเป็นข้อความ PS_CREATE ตามปกติ
     // คืนจำนวนใบที่นำเข้า (ใช้ข้อมูลใน localStorage ของ V2 — โหมด Firestore ไม่รองรับ)
     backfillFromV2: function () {

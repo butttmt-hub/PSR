@@ -2843,7 +2843,10 @@ function tryLoadPSViewMode(){
  const psNo=params.get('viewPS');
  if(!psNo) return false;
  let rec;
- if(params.get('tms')==='1'){
+ if(TMTStore.backend()==='firestore' && (params.get('tms')==='1'||params.get('wms')==='1')){
+  rec=TMTStore.pickingSlips.get(psNo);
+  if(rec){ window.__TMS_SO={}; loadSalesOrders().forEach(s=>{ window.__TMS_SO[s.soNo]=s; }); }
+ } else if(params.get('tms')==='1'){
   try{
    const o=JSON.parse(localStorage.getItem('tms_orders')||'[]').find(x=>x.psNo===psNo);
    if(o){ rec=o.payload.ps; window.__TMS_SO={}; (o.payload.salesOrders||[]).forEach(s=>{ window.__TMS_SO[s.soNo]=s; }); }

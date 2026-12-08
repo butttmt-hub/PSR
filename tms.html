@@ -134,7 +134,7 @@ iframe{border:0;width:100%;height:100%;background:#fff}
     <label for="lgPass">Password</label><input id="lgPass" type="password">
     <div id="lgErr" class="login-err hidden">Username หรือ Password ไม่ถูกต้อง</div>
     <p style="margin-top:16px"><button class="btn" style="width:100%" onclick="login()">เข้าสู่ระบบ</button></p>
-    <div class="login-hint">Prototype demo — ผู้ใช้ TMS: <b>Dispatch</b> / <b>D123</b></div>
+    <div class="login-hint">Prototype demo — ยังไม่ใช่ระบบ Authentication จริง</div>
   </div>
 </div>
 
@@ -165,6 +165,7 @@ iframe{border:0;width:100%;height:100%;background:#fff}
 <script src="tms-interface.js"></script>
 <script src="wms-interface.js"></script>
 <script src="tms-cloud.js"></script>
+<script src="test-note.js"></script>
 <script>
 /* ===== TMS — ที่เก็บข้อมูลของตัวเอง (แยกจาก V2) =====
    tms_orders    : Picking Slip ที่รับเข้ามา (เก็บ payload ทั้งใบ เพื่อเปิดดูฟอร์มเหมือนที่ Service เห็น)
@@ -566,6 +567,8 @@ function deleteShip(shipNo){
 }
 
 /* ---------- เริ่มระบบ + ฟังข้อความใหม่จาก V2 ---------- */
+if(CLOUD) TMTTestNote([{label:'จัดรถ (TMS)',user:'Transport'}],'โหมด Firestore — ขอรหัสผ่านจากผู้ดูแลระบบ');
+else TMTTestNote(USERS.map(x=>({label:'จัดรถ (TMS)',user:x.u,password:x.p})),'Username / Password (โหมดเดโม)');
 TMSIF.onChange(()=>{ if(!sessionUser||CLOUD) return; processInterface(); render(); });
 window.addEventListener('storage',e=>{ if(sessionUser&&(e.key===K.orders||e.key===K.ships||e.key===K.events)) render(); });
 if(CLOUD){

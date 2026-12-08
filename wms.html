@@ -92,7 +92,7 @@ table.lin td{font-size:12.5px;padding:4px 8px;color:#444}
     <label for="lgPass">Password</label><input id="lgPass" type="password">
     <div id="lgErr" class="lg-err hidden">Username หรือ Password ไม่ถูกต้อง</div>
     <p style="margin-top:16px"><button class="btn" style="width:100%" onclick="login()">เข้าสู่ระบบ</button></p>
-    <div class="lg-hint">Prototype demo — ผู้ใช้ WMS: <b>WMS</b> / <b>WM123</b></div>
+    <div class="lg-hint">Prototype demo — ยังไม่ใช่ระบบ Authentication จริง</div>
   </div>
 </div>
 
@@ -116,6 +116,7 @@ table.lin td{font-size:12.5px;padding:4px 8px;color:#444}
 <script src="tms-interface.js"></script>
 <script src="wms-interface.js"></script>
 <script src="tms-cloud.js"></script>
+<script src="test-note.js"></script>
 <script>
 /* ===== WMS — ที่เก็บข้อมูลของตัวเอง (แยกจาก TMS) =====
    wms_shipments : Shipment ที่รับมาจาก TMS (เก็บ payload เต็ม: หัว Shipment + จุดส่ง + รายการสินค้า + ข้อมูลใบ Picking Slip)
@@ -262,6 +263,8 @@ function viewPS(psNo){
 function closeModal(){ document.getElementById('overlay').classList.add('hidden'); document.getElementById('modal').innerHTML=''; }
 
 /* ---------- เริ่มระบบ + ฟังข้อความใหม่จาก TMS ---------- */
+if(CLOUD) TMTTestNote([{label:'คลังสินค้า',user:'Warehouse'},{label:'Billing',user:'Billing'}],'โหมด Firestore — ขอรหัสผ่านจากผู้ดูแลระบบ');
+else TMTTestNote(USERS.map(x=>({label:'คลังสินค้า (WMS)',user:x.u,password:x.p})),'Username / Password (โหมดเดโม)');
 WMSIF.onChange(()=>{ if(!sessionUser||CLOUD) return; processInterface(); render(); });
 if(CLOUD){
   document.querySelector('.lg-hint').innerHTML='Firestore Pilot (ข้อมูลกลาง) — เข้าสู่ระบบด้วยบัญชี <b>Warehouse</b> หรือ <b>Billing</b>';
